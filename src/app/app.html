@@ -4,8 +4,8 @@
       <h1 style="margin: 0 0 8px 0; color: #1d3557; font-size: 1.6rem;">🍔 Comidas Rápidas POS</h1>
       <p style="color: #666; margin-bottom: 20px;">Inicia sesión para acceder al sistema</p>
 
-      <input type="text" [(ngModel)]="loginUsuario" placeholder="Usuario (admin)" style="width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-      <input type="password" [(ngModel)]="loginClave" (keyup.enter)="iniciarSesion()" placeholder="Contraseña (admin123)" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+      <input type="text" [(ngModel)]="loginUsuario" placeholder="Usuario (admin o cajero)" style="width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+      <input type="password" [(ngModel)]="loginClave" (keyup.enter)="iniciarSesion()" placeholder="Contraseña" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
 
       @if (errorLogin) {
         <div style="color: #e63946; font-weight: bold; margin-bottom: 12px; font-size: 0.9rem;">{{ errorLogin }}</div>
@@ -20,8 +20,8 @@
   <div style="font-family: 'Segoe UI', sans-serif; background: #f4f6f9; min-height: 100vh; padding: 20px;">
     <header style="background: #1d3557; color: white; padding: 15px 25px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
       <div>
-        <h1 style="margin: 0; font-size: 1.5rem;">🍔 Comidas Rápidas POS (Angular + Spring Boot)</h1>
-        <small>Frontend en :4200 conectado a Backend en :8080</small>
+        <h1 style="margin: 0; font-size: 1.5rem;">🍔 Comidas Rápidas POS</h1>
+        <small>Usuario: <strong>{{ usuarioLogueado }}</strong> | Rol: <strong>{{ esAdmin ? 'ADMINISTRADOR' : 'CAJERO' }}</strong></small>
       </div>
       <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
         <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px;">Pedidos: <strong>{{ estadisticas.totalPedidos }}</strong></div>
@@ -45,10 +45,12 @@
 
                 <button (click)="agregarAlCarrito(p)" style="background: #457b9d; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-bottom: 6px;">+ Agregar</button>
 
-                <div style="display: flex; gap: 6px;">
-                  <button (click)="seleccionarParaEditar(p)" style="background: #f4a261; color: white; border: none; padding: 6px; border-radius: 6px; cursor: pointer; flex: 1; font-size: 0.85rem; font-weight: bold;">✏️ Editar</button>
-                  <button (click)="borrarProducto(p.id!)" style="background: #e63946; color: white; border: none; padding: 6px; border-radius: 6px; cursor: pointer; flex: 1; font-size: 0.85rem; font-weight: bold;">🗑️ Borrar</button>
-                </div>
+                @if (esAdmin) {
+                  <div style="display: flex; gap: 6px;">
+                    <button (click)="seleccionarParaEditar(p)" style="background: #f4a261; color: white; border: none; padding: 6px; border-radius: 6px; cursor: pointer; flex: 1; font-size: 0.85rem; font-weight: bold;">✏️ Editar</button>
+                    <button (click)="borrarProducto(p.id!)" style="background: #e63946; color: white; border: none; padding: 6px; border-radius: 6px; cursor: pointer; flex: 1; font-size: 0.85rem; font-weight: bold;">🗑️ Borrar</button>
+                  </div>
+                }
               </div>
             }
           </div>
@@ -57,23 +59,25 @@
         <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
           <h2 style="margin-top: 0; color: #1d3557;">📜 Historial de Pedidos</h2>
 
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
-            <label style="font-weight: bold; font-size: 0.9rem;">Desde:</label>
-            <input type="date" [(ngModel)]="fechaInicio" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
+          @if (esAdmin) {
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+              <label style="font-weight: bold; font-size: 0.9rem;">Desde:</label>
+              <input type="date" [(ngModel)]="fechaInicio" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
 
-            <label style="font-weight: bold; font-size: 0.9rem;">Hasta:</label>
-            <input type="date" [(ngModel)]="fechaFin" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
+              <label style="font-weight: bold; font-size: 0.9rem;">Hasta:</label>
+              <input type="date" [(ngModel)]="fechaFin" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
 
-            <button (click)="filtrarPorFechas()" style="background: #1d3557; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
-              🔍 Filtrar
-            </button>
-
-            @if (filtroActivo) {
-              <button (click)="limpiarFiltroFechas()" style="background: #8d99ae; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
-                ✖ Ver Todos
+              <button (click)="filtrarPorFechas()" style="background: #1d3557; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                🔍 Filtrar
               </button>
-            }
-          </div>
+
+              @if (filtroActivo) {
+                <button (click)="limpiarFiltroFechas()" style="background: #8d99ae; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                  ✖ Ver Todos
+                </button>
+              }
+            </div>
+          }
 
           <table style="width: 100%; border-collapse: collapse;">
             <thead>
@@ -142,7 +146,7 @@
             }
           </ul>
 
-          <div style="text-align: right; margin-top: 15px;">
+           <div style="text-align: right; margin-top: 15px;">
             <div>Subtotal: ${{ subtotal | number }}</div>
             <div style="font-size: 1.3rem; font-weight: bold; color: #1d3557;">Total: ${{ totalFinal | number }}</div>
           </div>
@@ -151,25 +155,27 @@
           <button (click)="vaciarCarrito()" style="background: #8d99ae; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 5px;">🗑️ Vaciar Orden</button>
         </div>
 
-        <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-          <h2 style="margin-top: 0; color: #1d3557;">{{ productoEditandoId ? '✏️ Editando Producto #' + productoEditandoId : '➕ Nuevo Producto' }}</h2>
-          <input type="text" [(ngModel)]="nuevoNombre" placeholder="Nombre (ej. Malteada)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-          <input type="number" [(ngModel)]="nuevoPrecio" placeholder="Precio (ej. 9000)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-          <select [(ngModel)]="nuevaCategoria" style="width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-            <option value="COMIDA">COMIDA</option>
-            <option value="BEBIDA">BEBIDA</option>
-          </select>
+        @if (esAdmin) {
+          <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+            <h2 style="margin-top: 0; color: #1d3557;">{{ productoEditandoId ? '✏️ Editando Producto #' + productoEditandoId : '➕ Nuevo Producto' }}</h2>
+            <input type="text" [(ngModel)]="nuevoNombre" placeholder="Nombre (ej. Malteada)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <input type="number" [(ngModel)]="nuevoPrecio" placeholder="Precio (ej. 9000)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <select [(ngModel)]="nuevaCategoria" style="width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+              <option value="COMIDA">COMIDA</option>
+              <option value="BEBIDA">BEBIDA</option>
+            </select>
 
-          <button (click)="guardarProducto()" style="background: #457b9d; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold;">
-            {{ productoEditandoId ? '💾 Actualizar Producto' : 'Guardar en Base de Datos' }}
-          </button>
-
-          @if (productoEditandoId) {
-            <button (click)="cancelarEdicion()" style="background: #8d99ae; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 6px;">
-              Cancelar Edición
+            <button (click)="guardarProducto()" style="background: #457b9d; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold;">
+              {{ productoEditandoId ? '💾 Actualizar Producto' : 'Guardar en Base de Datos' }}
             </button>
-          }
-        </div>
+
+            @if (productoEditandoId) {
+              <button (click)="cancelarEdicion()" style="background: #8d99ae; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 6px;">
+                Cancelar Edición
+              </button>
+            }
+          </div>
+        }
       </div>
     </div>
   </div>

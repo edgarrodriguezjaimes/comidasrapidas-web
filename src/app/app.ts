@@ -69,6 +69,14 @@ export class App implements OnInit {
     this.cdr.detectChanges();
   }
 
+  get usuarioLogueado(): string {
+    return this.restauranteService.obtenerUsuario();
+  }
+
+  get esAdmin(): boolean {
+    return this.restauranteService.esAdmin();
+  }
+
   cargarTodo(): void {
     this.restauranteService.obtenerMenu().subscribe(data => {
       this.menu = data;

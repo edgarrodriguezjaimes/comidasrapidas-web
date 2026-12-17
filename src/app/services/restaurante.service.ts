@@ -45,6 +45,8 @@ export class RestauranteService {
   private http = inject(HttpClient);
   private apiUrl = 'http://localhost:8080/api';
   private authToken: string | null = localStorage.getItem('pos_auth');
+  private usuarioActual: string = localStorage.getItem('pos_user') || '';
+  private rolActual: string = localStorage.getItem('pos_rol') || '';
 
   private getHeaders(): HttpHeaders {
     return new HttpHeaders({
@@ -56,21 +58,37 @@ export class RestauranteService {
     return !!this.authToken;
   }
 
+  obtenerUsuario(): string {
+    return this.usuarioActual;
+  }
+
+  esAdmin(): boolean {
+    return this.rolActual === 'ADMIN';
+  }
+
   login(usuario: string, clave: string): Observable<any> {
     const token = btoa(`${usuario}:${clave}`);
     const headers = new HttpHeaders({ Authorization: `Basic ${token}` });
 
-    return this.http.get(`${this.apiUrl}/auth/login`, { headers }).pipe(
-      tap(() => {
+    return this.http.get<any>(`${this.apiUrl}/auth/login`, { headers }).pipe(
+      tap((res) => {
         this.authToken = token;
+        this.usuarioActual = res.usuario;
+        this.rolActual = res.rol;
         localStorage.setItem('pos_auth', token);
+        localStorage.setItem('pos_user', res.usuario);
+        localStorage.setItem('pos_rol', res.rol);
       })
     );
   }
 
   logout(): void {
     this.authToken = null;
+    this.usuarioActual = '';
+    this.rolActual = '';
     localStorage.removeItem('pos_auth');
+    localStorage.removeItem('pos_user');
+    localStorage.removeItem('pos_rol');
   }
 
   obtenerMenu(): Observable<Producto[]> {
