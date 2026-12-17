@@ -7,10 +7,10 @@ import { RestauranteService, Producto, Pedido, Estadisticas } from './services/r
   selector: 'app-root',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './app.html', // Cambia a './app.component.html' si tu archivo se llama así
-  styleUrl: './app.css'     // Cambia a './app.component.css' si tu archivo se llama así
+  templateUrl: './app.html',
+  styleUrl: './app.css'
 })
-export class App implements OnInit { // Cambia a AppComponent si tu clase se llamaba así
+export class App implements OnInit {
   private restauranteService = inject(RestauranteService);
 
   menu: Producto[] = [];
@@ -21,6 +21,7 @@ export class App implements OnInit { // Cambia a AppComponent si tu clase se lla
   clienteNombre = '';
   metodoPago = 'EFECTIVO';
 
+  productoEditandoId: number | null = null;
   nuevoNombre = '';
   nuevoPrecio: number | null = null;
   nuevaCategoria = 'COMIDA';
@@ -64,20 +65,55 @@ export class App implements OnInit { // Cambia a AppComponent si tu clase se lla
     });
   }
 
-  crearProducto(): void {
+  seleccionarParaEditar(producto: Producto): void {
+    this.productoEditandoId = producto.id!;
+    this.nuevoNombre = producto.nombre;
+    this.nuevoPrecio = producto.precio;
+    this.nuevaCategoria = producto.categoria;
+  }
+
+  cancelarEdicion(): void {
+    this.productoEditandoId = null;
+    this.nuevoNombre = '';
+    this.nuevoPrecio = null;
+    this.nuevaCategoria = 'COMIDA';
+  }
+
+  guardarProducto(): void {
     if (!this.nuevoNombre.trim() || !this.nuevoPrecio || this.nuevoPrecio <= 0) {
       return alert('Ingresa un nombre y precio válidos.');
     }
 
-    const nuevo: Producto = {
+    const datos: Producto = {
       nombre: this.nuevoNombre,
       precio: this.nuevoPrecio,
       categoria: this.nuevaCategoria
     };
 
-    this.restauranteService.agregarProducto(nuevo).subscribe(() => {
-      this.nuevoNombre = '';
-      this.nuevoPrecio = null;
+    if (this.productoEditandoId) {
+      this.restauranteService.editarProducto(this.productoEditandoId, datos).subscribe(() => {
+        this.cancelarEdicion();
+        this.cargarTodo();
+      });
+    } else {
+      this.restauranteService.agregarProducto(datos).subscribe(() => {
+        this.cancelarEdicion();
+        this.cargarTodo();
+      });
+    }
+  }
+
+  borrarProducto(id: number): void {
+    if (confirm('¿Seguro que deseas eliminar este producto del menú?')) {
+      this.restauranteService.eliminarProducto(id).subscribe({
+        next: () => this.cargarTodo(),
+        error: () => alert('No se puede eliminar un producto que ya pertenece a pedidos registrados.')
+      });
+    }
+  }
+
+  actualizarEstado(pedidoId: number, nuevoEstado: string): void {
+    this.restauranteService.cambiarEstadoPedido(pedidoId, nuevoEstado).subscribe(() => {
       this.cargarTodo();
     });
   }
