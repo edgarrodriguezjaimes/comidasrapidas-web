@@ -15,6 +15,13 @@ export class App implements OnInit {
   private restauranteService = inject(RestauranteService);
   private cdr = inject(ChangeDetectorRef);
 
+  // Variables de Autenticación
+  logueado = false;
+  loginUsuario = '';
+  loginClave = '';
+  errorLogin = '';
+
+  // Variables del POS
   menu: Producto[] = [];
   carrito: Producto[] = [];
   historial: Pedido[] = [];
@@ -33,7 +40,33 @@ export class App implements OnInit {
   filtroActivo = false;
 
   ngOnInit(): void {
-    this.cargarTodo();
+    this.logueado = this.restauranteService.estaAutenticado();
+    if (this.logueado) {
+      this.cargarTodo();
+    }
+  }
+
+  iniciarSesion(): void {
+    this.errorLogin = '';
+    this.restauranteService.login(this.loginUsuario, this.loginClave).subscribe({
+      next: () => {
+        this.logueado = true;
+        this.loginUsuario = '';
+        this.loginClave = '';
+        this.cargarTodo();
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.errorLogin = 'Usuario o contraseña incorrectos.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  cerrarSesion(): void {
+    this.restauranteService.logout();
+    this.logueado = false;
+    this.cdr.detectChanges();
   }
 
   cargarTodo(): void {
