@@ -1,7 +1,8 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RestauranteService, Producto, Pedido, Estadisticas } from './services/restaurante.service';
+import { jsPDF } from 'jspdf';
+import { RestauranteService, Producto, Pedido, Estadisticas, ReporteFechas } from './services/restaurante.service';
 
 @Component({
   selector: 'app-root',
@@ -12,6 +13,7 @@ import { RestauranteService, Producto, Pedido, Estadisticas } from './services/r
 })
 export class App implements OnInit {
   private restauranteService = inject(RestauranteService);
+  private cdr = inject(ChangeDetectorRef);
 
   menu: Producto[] = [];
   carrito: Producto[] = [];
@@ -26,14 +28,51 @@ export class App implements OnInit {
   nuevoPrecio: number | null = null;
   nuevaCategoria = 'COMIDA';
 
+  fechaInicio = '';
+  fechaFin = '';
+  filtroActivo = false;
+
   ngOnInit(): void {
     this.cargarTodo();
   }
 
   cargarTodo(): void {
-    this.restauranteService.obtenerMenu().subscribe(data => this.menu = data);
-    this.restauranteService.obtenerHistorial().subscribe(data => this.historial = data.reverse());
-    this.restauranteService.obtenerEstadisticas().subscribe(data => this.estadisticas = data);
+    this.restauranteService.obtenerMenu().subscribe(data => {
+      this.menu = data;
+      this.cdr.detectChanges();
+    });
+    this.restauranteService.obtenerHistorial().subscribe(data => {
+      this.historial = data.reverse();
+      this.cdr.detectChanges();
+    });
+    this.restauranteService.obtenerEstadisticas().subscribe(data => {
+      this.estadisticas = data;
+      this.cdr.detectChanges();
+    });
+  }
+
+  filtrarPorFechas(): void {
+    if (!this.fechaInicio || !this.fechaFin) {
+      return alert('Selecciona tanto la fecha inicial como la fecha final.');
+    }
+
+    this.restauranteService.obtenerReportePorFechas(this.fechaInicio, this.fechaFin).subscribe((reporte: ReporteFechas) => {
+      this.historial = reporte.pedidos.reverse();
+      this.estadisticas = {
+        totalPedidos: reporte.totalPedidos,
+        ingresosTotales: reporte.ingresosTotales,
+        ticketPromedio: reporte.ticketPromedio
+      };
+      this.filtroActivo = true;
+      this.cdr.detectChanges();
+    });
+  }
+
+  limpiarFiltroFechas(): void {
+    this.fechaInicio = '';
+    this.fechaFin = '';
+    this.filtroActivo = false;
+    this.cargarTodo();
   }
 
   agregarAlCarrito(producto: Producto): void {
@@ -116,5 +155,36 @@ export class App implements OnInit {
     this.restauranteService.cambiarEstadoPedido(pedidoId, nuevoEstado).subscribe(() => {
       this.cargarTodo();
     });
+  }
+
+  descargarRecibo(pedido: Pedido): void {
+    const doc = new jsPDF();
+
+    doc.setFontSize(18);
+    doc.text('COMIDAS RAPIDAS POS', 20, 20);
+
+    doc.setFontSize(11);
+    doc.text(`Recibo de Venta #${pedido.id}`, 20, 30);
+    doc.text(`Cliente: ${pedido.nombreCliente}`, 20, 37);
+    doc.text(`Metodo de Pago: ${pedido.metodoPago}`, 20, 44);
+    doc.text(`Estado: ${pedido.estado || 'PENDIENTE'}`, 20, 51);
+    doc.text(`Fecha: ${new Date(pedido.fecha).toLocaleString()}`, 20, 58);
+
+    doc.line(20, 63, 190, 63);
+    doc.text('Productos:', 20, 71);
+
+    let y = 79;
+    pedido.detalles.forEach(d => {
+      const subtotalItem = d.cantidad * d.producto.precio;
+      doc.text(`${d.cantidad}x ${d.producto.nombre}`, 25, y);
+      doc.text(`$${subtotalItem.toLocaleString()}`, 160, y);
+      y += 8;
+    });
+
+    doc.line(20, y + 2, 190, y + 2);
+    doc.setFontSize(13);
+    doc.text(`TOTAL PAGADO: $${pedido.totalPagado.toLocaleString()}`, 20, y + 12);
+
+    doc.save(`recibo-pedido-${pedido.id}.pdf`);
   }
 }

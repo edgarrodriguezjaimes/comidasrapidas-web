@@ -31,6 +31,13 @@ export interface Estadisticas {
   ticketPromedio: number;
 }
 
+export interface ReporteFechas {
+  pedidos: Pedido[];
+  totalPedidos: number;
+  ingresosTotales: number;
+  ticketPromedio: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -74,5 +81,11 @@ export class RestauranteService {
 
   obtenerEstadisticas(): Observable<Estadisticas> {
     return this.http.get<Estadisticas>(`${this.apiUrl}/estadisticas`);
+  }
+
+  obtenerReportePorFechas(inicio: string, fin: string): Observable<ReporteFechas> {
+    return this.http.get<ReporteFechas>(
+      `${this.apiUrl}/reportes?inicio=${inicio}&fin=${fin}`
+    );
   }
 }
