@@ -43,7 +43,7 @@ export interface ReporteFechas {
 })
 export class RestauranteService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = 'http://192.168.2.38:8080/api';
   private authToken: string | null = localStorage.getItem('pos_auth');
   private usuarioActual: string = localStorage.getItem('pos_user') || '';
   private rolActual: string = localStorage.getItem('pos_rol') || '';
