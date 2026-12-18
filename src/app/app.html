@@ -4,7 +4,7 @@
       <h1 style="margin: 0 0 8px 0; color: #1d3557; font-size: 1.6rem;">🍔 Comidas Rápidas POS</h1>
       <p style="color: #666; margin-bottom: 20px;">Inicia sesión para acceder al sistema</p>
 
-      <input type="text" [(ngModel)]="loginUsuario" placeholder="Usuario (admin o cajero)" style="width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+      <input type="text" [(ngModel)]="loginUsuario" placeholder="Usuario" style="width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
       <input type="password" [(ngModel)]="loginClave" (keyup.enter)="iniciarSesion()" placeholder="Contraseña" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
 
       @if (errorLogin) {
@@ -25,7 +25,7 @@
       </div>
       <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
         <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px;">Pedidos: <strong>{{ estadisticas.totalPedidos }}</strong></div>
-        <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px;">Ingresos: <strong>${{ estadisticas.ingresosTotales | number }}</strong></div>
+        <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px;">Ingresos: <strong>${{ estadisticas.ingresosTotales | number:'1.0-0' }}</strong></div>
         <div style="background: rgba(255,255,255,0.15); padding: 8px 15px; border-radius: 6px;">Promedio: <strong>${{ estadisticas.ticketPromedio | number:'1.0-0' }}</strong></div>
         <button (click)="cerrarSesion()" style="background: #e63946; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold;">🚪 Salir</button>
       </div>
@@ -34,6 +34,7 @@
     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
       <!-- Columna Izquierda -->
       <div>
+        <!-- Menú -->
         <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px;">
           <h2 style="margin-top: 0; color: #1d3557;">📋 Menú Disponible</h2>
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
@@ -56,124 +57,168 @@
           </div>
         </div>
 
+        <!-- Estadísticas por Empleado (Solo Admin) -->
+        @if (esAdmin && estadisticas.ventasPorEmpleado?.length) {
+          <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px;">
+            <h2 style="margin-top: 0; color: #1d3557;">🏆 Ventas por Empleado</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;">
+              @for (v of estadisticas.ventasPorEmpleado; track v.empleado) {
+                <div style="background: #f8f9fa; border-left: 4px solid #2a9d8f; padding: 12px; border-radius: 6px;">
+                  <div style="font-weight: bold; color: #1d3557; text-transform: uppercase;">👤 {{ v.empleado }}</div>
+                  <div style="font-size: 0.85rem; color: #555; margin: 4px 0;">Pedidos: <strong>{{ v.cantidadPedidos }}</strong></div>
+                  <div style="font-size: 1.1rem; font-weight: bold; color: #2a9d8f;">${{ v.totalVendido | number:'1.0-0' }}</div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Historial de Pedidos -->
         <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-          <h2 style="margin-top: 0; color: #1d3557;">📜 Historial de Pedidos</h2>
+          <h2 style="margin-top: 0; color: #1d3557;">📜 Historial de Facturas y Pedidos</h2>
 
           @if (esAdmin) {
             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
               <label style="font-weight: bold; font-size: 0.9rem;">Desde:</label>
               <input type="date" [(ngModel)]="fechaInicio" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
-
               <label style="font-weight: bold; font-size: 0.9rem;">Hasta:</label>
               <input type="date" [(ngModel)]="fechaFin" style="padding: 6px; border: 1px solid #ccc; border-radius: 6px;">
-
-              <button (click)="filtrarPorFechas()" style="background: #1d3557; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
-                🔍 Filtrar
-              </button>
-
+              <button (click)="filtrarPorFechas()" style="background: #1d3557; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">🔍 Filtrar</button>
               @if (filtroActivo) {
-                <button (click)="limpiarFiltroFechas()" style="background: #8d99ae; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">
-                  ✖ Ver Todos
-                </button>
+                <button (click)="limpiarFiltroFechas()" style="background: #8d99ae; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;">✖ Ver Todos</button>
               }
             </div>
           }
 
-          <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-              <tr style="background: #f8f9fa; text-align: left;">
-                <th style="padding: 10px;">ID</th>
-                <th style="padding: 10px;">Cliente</th>
-                <th style="padding: 10px;">Detalle</th>
-                <th style="padding: 10px;">Pago</th>
-                <th style="padding: 10px;">Estado</th>
-                <th style="padding: 10px;">Total</th>
-                <th style="padding: 10px;">Recibo</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (ped of historial; track ped.id) {
-                <tr style="border-bottom: 1px solid #eee;">
-                  <td style="padding: 10px;">#{{ ped.id }}</td>
-                  <td style="padding: 10px;">{{ ped.nombreCliente }}</td>
-                  <td style="padding: 10px;">
-                    @for (d of ped.detalles; track d.id; let last = $last) {
-                      <span>{{ d.cantidad }}x {{ d.producto.nombre }}{{ last ? '' : ', ' }}</span>
-                    }
-                  </td>
-                  <td style="padding: 10px;">{{ ped.metodoPago }}</td>
-                  <td style="padding: 10px;">
-                    <select [ngModel]="ped.estado || 'PENDIENTE'" (ngModelChange)="actualizarEstado(ped.id, $event)" style="padding: 5px; border-radius: 6px; border: 1px solid #ccc; font-weight: bold;">
-                      <option value="PENDIENTE">🟡 PENDIENTE</option>
-                      <option value="EN_PREPARACION">🔵 EN PREPARACIÓN</option>
-                      <option value="ENTREGADO">🟢 ENTREGADO</option>
-                    </select>
-                  </td>
-                  <td style="padding: 10px;"><strong>${{ ped.totalPagado | number }}</strong></td>
-                  <td style="padding: 10px;">
-                    <button (click)="descargarRecibo(ped)" style="background: #1d3557; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">
-                      📄 PDF
-                    </button>
-                  </td>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.92rem;">
+              <thead>
+                <tr style="background: #f8f9fa; text-align: left;">
+                  <th style="padding: 10px;">#</th>
+                  <th style="padding: 10px;">Cliente / CC-NIT</th>
+                  <th style="padding: 10px;">Cajero</th>
+                  <th style="padding: 10px;">Detalle</th>
+                  <th style="padding: 10px;">Estado</th>
+                  <th style="padding: 10px;">Total (c/IVA)</th>
+                  <th style="padding: 10px;">Factura</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (ped of historial; track ped.id) {
+                  <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 10px;">#{{ ped.id }}</td>
+                    <td style="padding: 10px;">
+                      <strong>{{ ped.nombreCliente }}</strong><br>
+                      <small style="color: #666;">{{ ped.documentoCliente }}</small>
+                    </td>
+                    <td style="padding: 10px;"><span style="background: #eee; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem;">{{ ped.atendidoPor || 'admin' }}</span></td>
+                    <td style="padding: 10px;">
+                      @for (d of ped.detalles; track d.id; let last = $last) {
+                        <span>{{ d.cantidad }}x {{ d.producto.nombre }}{{ last ? '' : ', ' }}</span>
+                      }
+                    </td>
+                    <td style="padding: 10px;">
+                      <select [ngModel]="ped.estado || 'PENDIENTE'" (ngModelChange)="actualizarEstado(ped.id, $event)" style="padding: 5px; border-radius: 6px; border: 1px solid #ccc; font-weight: bold;">
+                        <option value="PENDIENTE">🟡 PENDIENTE</option>
+                        <option value="EN_PREPARACION">🔵 EN PREPARACIÓN</option>
+                        <option value="ENTREGADO">🟢 ENTREGADO</option>
+                      </select>
+                    </td>
+                    <td style="padding: 10px;"><strong>${{ ped.totalPagado | number:'1.0-0' }}</strong></td>
+                    <td style="padding: 10px;">
+                      <button (click)="descargarRecibo(ped)" style="background: #1d3557; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">📄 PDF</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
       <!-- Columna Derecha -->
       <div>
+        <!-- Orden Actual -->
         <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px;">
           <h2 style="margin-top: 0; color: #1d3557;">🛒 Orden Actual</h2>
           <label>Nombre del Cliente:</label>
-          <input type="text" [(ngModel)]="clienteNombre" placeholder="Ej. Edgar" style="width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+          <input type="text" [(ngModel)]="clienteNombre" placeholder="Ej. Edgar Rodríguez" style="width: 100%; padding: 9px; margin: 5px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+
+          <label>Cédula o NIT (Opcional):</label>
+          <input type="text" [(ngModel)]="clienteDocumento" placeholder="Ej. 1098765432 o 900123456-1" style="width: 100%; padding: 9px; margin: 5px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
 
           <label>Método de Pago:</label>
-          <select [(ngModel)]="metodoPago" style="width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+          <select [(ngModel)]="metodoPago" style="width: 100%; padding: 9px; margin: 5px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
             <option value="EFECTIVO">Efectivo (10% Descuento)</option>
             <option value="TARJETA">Tarjeta / Transferencia</option>
           </select>
 
-          <ul style="list-style: none; padding: 0;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 12px; font-weight: bold; color: #1d3557;">
+            <input type="checkbox" [(ngModel)]="incluirServicio"> Incluir Servicio Voluntario (10%)
+          </label>
+
+          <ul style="list-style: none; padding: 0; border-top: 1px solid #eee;">
             @for (item of carrito; track $index) {
-              <li style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;">
+              <li style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee;">
                 <span>{{ item.nombre }}</span>
                 <span>${{ item.precio | number }}</span>
               </li>
             } @empty {
-              <li style="color: #888;">Aún no has agregado productos.</li>
+              <li style="color: #888; padding: 8px 0;">Aún no has agregado productos.</li>
             }
           </ul>
 
-           <div style="text-align: right; margin-top: 15px;">
-            <div>Subtotal: ${{ subtotal | number }}</div>
-            <div style="font-size: 1.3rem; font-weight: bold; color: #1d3557;">Total: ${{ totalFinal | number }}</div>
+          <div style="text-align: right; margin-top: 12px; font-size: 0.92rem; line-height: 1.6;">
+            <div>Subtotal: ${{ subtotal | number:'1.0-0' }}</div>
+            @if (descuento > 0) {
+              <div style="color: #2a9d8f;">Descuento Efectivo (10%): -${{ descuento | number:'1.0-0' }}</div>
+            }
+            <div>IVA (19%): ${{ valorIva | number:'1.0-0' }}</div>
+            <div>Servicio Voluntario (10%): ${{ servicioVoluntario | number:'1.0-0' }}</div>
+            <div style="font-size: 1.3rem; font-weight: bold; color: #1d3557; margin-top: 4px;">Total: ${{ totalFinal | number:'1.0-0' }}</div>
           </div>
 
-          <button (click)="confirmarPedido()" style="background: #2a9d8f; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; font-size: 1rem; margin-top: 10px;">✅ Confirmar Pedido</button>
+          <button (click)="confirmarPedido()" style="background: #2a9d8f; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; font-size: 1rem; margin-top: 10px;">✅ Facturar Pedido</button>
           <button (click)="vaciarCarrito()" style="background: #8d99ae; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 5px;">🗑️ Vaciar Orden</button>
         </div>
 
         @if (esAdmin) {
-          <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+          <!-- Gestión de Productos -->
+          <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px;">
             <h2 style="margin-top: 0; color: #1d3557;">{{ productoEditandoId ? '✏️ Editando Producto #' + productoEditandoId : '➕ Nuevo Producto' }}</h2>
-            <input type="text" [(ngModel)]="nuevoNombre" placeholder="Nombre (ej. Malteada)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-            <input type="number" [(ngModel)]="nuevoPrecio" placeholder="Precio (ej. 9000)" style="width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
-            <select [(ngModel)]="nuevaCategoria" style="width: 100%; padding: 10px; margin: 8px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <input type="text" [(ngModel)]="nuevoNombre" placeholder="Nombre (ej. Malteada)" style="width: 100%; padding: 9px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <input type="number" [(ngModel)]="nuevoPrecio" placeholder="Precio base sin IVA" style="width: 100%; padding: 9px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <select [(ngModel)]="nuevaCategoria" style="width: 100%; padding: 9px; margin: 6px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
               <option value="COMIDA">COMIDA</option>
               <option value="BEBIDA">BEBIDA</option>
             </select>
-
             <button (click)="guardarProducto()" style="background: #457b9d; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold;">
-              {{ productoEditandoId ? '💾 Actualizar Producto' : 'Guardar en Base de Datos' }}
+              {{ productoEditandoId ? '💾 Actualizar Producto' : 'Guardar Producto' }}
             </button>
-
             @if (productoEditandoId) {
-              <button (click)="cancelarEdicion()" style="background: #8d99ae; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 6px;">
-                Cancelar Edición
-              </button>
+              <button (click)="cancelarEdicion()" style="background: #8d99ae; color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 6px;">Cancelar</button>
             }
+          </div>
+
+          <!-- Gestión de Cuentas de Empleados -->
+          <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+            <h2 style="margin-top: 0; color: #1d3557;">👥 Cuentas de Empleados</h2>
+            <input type="text" [(ngModel)]="empUsername" placeholder="Usuario (ej. juan)" style="width: 100%; padding: 9px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <input type="password" [(ngModel)]="empPassword" placeholder="Contraseña" style="width: 100%; padding: 9px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+            <select [(ngModel)]="empRol" style="width: 100%; padding: 9px; margin: 6px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box;">
+              <option value="CAJERO">CAJERO</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <button (click)="registrarEmpleado()" style="background: #1d3557; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; margin-bottom: 12px;">➕ Crear Empleado</button>
+
+            <ul style="list-style: none; padding: 0; margin: 0;">
+              @for (emp of empleados; track emp.id) {
+                <li style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #eee;">
+                  <span><strong>{{ emp.username }}</strong> <small style="color: #666;">({{ emp.rol }})</small></span>
+                  <button (click)="borrarEmpleado(emp.id, emp.username)" style="background: #e63946; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">🗑️</button>
+                </li>
+              }
+            </ul>
           </div>
         }
       </div>
