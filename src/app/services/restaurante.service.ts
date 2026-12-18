@@ -18,17 +18,30 @@ export interface DetallePedido {
 export interface Pedido {
   id: number;
   nombreCliente: string;
+  documentoCliente: string;
   metodoPago: string;
   estado: string;
+  atendidoPor: string;
   detalles: DetallePedido[];
+  subtotal: number;
+  descuento: number;
+  valorIva: number;
+  servicioVoluntario: number;
   totalPagado: number;
   fecha: string;
+}
+
+export interface VentaEmpleado {
+  empleado: string;
+  cantidadPedidos: number;
+  totalVendido: number;
 }
 
 export interface Estadisticas {
   totalPedidos: number;
   ingresosTotales: number;
   ticketPromedio: number;
+  ventasPorEmpleado?: VentaEmpleado[];
 }
 
 export interface ReporteFechas {
@@ -36,6 +49,12 @@ export interface ReporteFechas {
   totalPedidos: number;
   ingresosTotales: number;
   ticketPromedio: number;
+}
+
+export interface Empleado {
+  id: number;
+  username: string;
+  rol: string;
 }
 
 @Injectable({
@@ -54,17 +73,9 @@ export class RestauranteService {
     });
   }
 
-  estaAutenticado(): boolean {
-    return !!this.authToken;
-  }
-
-  obtenerUsuario(): string {
-    return this.usuarioActual;
-  }
-
-  esAdmin(): boolean {
-    return this.rolActual === 'ADMIN';
-  }
+  estaAutenticado(): boolean { return !!this.authToken; }
+  obtenerUsuario(): string { return this.usuarioActual; }
+  esAdmin(): boolean { return this.rolActual === 'ADMIN'; }
 
   login(usuario: string, clave: string): Observable<any> {
     const token = btoa(`${usuario}:${clave}`);
@@ -91,6 +102,7 @@ export class RestauranteService {
     localStorage.removeItem('pos_rol');
   }
 
+  // --- MENÚ ---
   obtenerMenu(): Observable<Producto[]> {
     return this.http.get<Producto[]>(`${this.apiUrl}/menu`, { headers: this.getHeaders() });
   }
@@ -107,12 +119,10 @@ export class RestauranteService {
     return this.http.delete<void>(`${this.apiUrl}/menu/${id}`, { headers: this.getHeaders() });
   }
 
-  crearPedido(cliente: string, metodoPago: string, idsProductos: number[]): Observable<Pedido> {
-    return this.http.post<Pedido>(
-      `${this.apiUrl}/pedidos?cliente=${encodeURIComponent(cliente)}&metodoPago=${metodoPago}`,
-      idsProductos,
-      { headers: this.getHeaders() }
-    );
+  // --- PEDIDOS Y FACTURACIÓN ---
+  crearPedido(cliente: string, documento: string, metodoPago: string, incluirServicio: boolean, idsProductos: number[]): Observable<Pedido> {
+    const url = `${this.apiUrl}/pedidos?cliente=${encodeURIComponent(cliente)}&documento=${encodeURIComponent(documento)}&metodoPago=${metodoPago}&incluirServicio=${incluirServicio}`;
+    return this.http.post<Pedido>(url, idsProductos, { headers: this.getHeaders() });
   }
 
   obtenerHistorial(): Observable<Pedido[]> {
@@ -127,6 +137,20 @@ export class RestauranteService {
     );
   }
 
+  // --- EMPLEADOS ---
+  obtenerEmpleados(): Observable<Empleado[]> {
+    return this.http.get<Empleado[]>(`${this.apiUrl}/empleados`, { headers: this.getHeaders() });
+  }
+
+  crearEmpleado(username: string, password: string, rol: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/empleados`, { username, password, rol }, { headers: this.getHeaders() });
+  }
+
+  eliminarEmpleado(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/empleados/${id}`, { headers: this.getHeaders() });
+  }
+
+  // --- ESTADÍSTICAS Y REPORTES ---
   obtenerEstadisticas(): Observable<Estadisticas> {
     return this.http.get<Estadisticas>(`${this.apiUrl}/estadisticas`, { headers: this.getHeaders() });
   }

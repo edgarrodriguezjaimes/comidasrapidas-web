@@ -2,7 +2,7 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { jsPDF } from 'jspdf';
-import { RestauranteService, Producto, Pedido, Estadisticas, ReporteFechas } from './services/restaurante.service';
+import { RestauranteService, Producto, Pedido, Estadisticas, ReporteFechas, Empleado } from './services/restaurante.service';
 
 @Component({
   selector: 'app-root',
@@ -15,26 +15,37 @@ export class App implements OnInit {
   private restauranteService = inject(RestauranteService);
   private cdr = inject(ChangeDetectorRef);
 
-  // Variables de Autenticación
+  // Autenticación
   logueado = false;
   loginUsuario = '';
   loginClave = '';
   errorLogin = '';
 
-  // Variables del POS
+  // Datos POS
   menu: Producto[] = [];
   carrito: Producto[] = [];
   historial: Pedido[] = [];
-  estadisticas: Estadisticas = { totalPedidos: 0, ingresosTotales: 0, ticketPromedio: 0 };
+  empleados: Empleado[] = [];
+  estadisticas: Estadisticas = { totalPedidos: 0, ingresosTotales: 0, ticketPromedio: 0, ventasPorEmpleado: [] };
 
+  // Orden y Facturación
   clienteNombre = '';
+  clienteDocumento = '';
   metodoPago = 'EFECTIVO';
+  incluirServicio = true;
 
+  // Edición/Creación Producto
   productoEditandoId: number | null = null;
   nuevoNombre = '';
   nuevoPrecio: number | null = null;
   nuevaCategoria = 'COMIDA';
 
+  // Creación Empleado
+  empUsername = '';
+  empPassword = '';
+  empRol = 'CAJERO';
+
+  // Filtros
   fechaInicio = '';
   fechaFin = '';
   filtroActivo = false;
@@ -69,13 +80,8 @@ export class App implements OnInit {
     this.cdr.detectChanges();
   }
 
-  get usuarioLogueado(): string {
-    return this.restauranteService.obtenerUsuario();
-  }
-
-  get esAdmin(): boolean {
-    return this.restauranteService.esAdmin();
-  }
+  get usuarioLogueado(): string { return this.restauranteService.obtenerUsuario(); }
+  get esAdmin(): boolean { return this.restauranteService.esAdmin(); }
 
   cargarTodo(): void {
     this.restauranteService.obtenerMenu().subscribe(data => {
@@ -90,61 +96,59 @@ export class App implements OnInit {
       this.estadisticas = data;
       this.cdr.detectChanges();
     });
-  }
-
-  filtrarPorFechas(): void {
-    if (!this.fechaInicio || !this.fechaFin) {
-      return alert('Selecciona tanto la fecha inicial como la fecha final.');
+    if (this.esAdmin) {
+      this.restauranteService.obtenerEmpleados().subscribe(data => {
+        this.empleados = data;
+        this.cdr.detectChanges();
+      });
     }
-
-    this.restauranteService.obtenerReportePorFechas(this.fechaInicio, this.fechaFin).subscribe((reporte: ReporteFechas) => {
-      this.historial = reporte.pedidos.reverse();
-      this.estadisticas = {
-        totalPedidos: reporte.totalPedidos,
-        ingresosTotales: reporte.ingresosTotales,
-        ticketPromedio: reporte.ticketPromedio
-      };
-      this.filtroActivo = true;
-      this.cdr.detectChanges();
-    });
   }
 
-  limpiarFiltroFechas(): void {
-    this.fechaInicio = '';
-    this.fechaFin = '';
-    this.filtroActivo = false;
-    this.cargarTodo();
-  }
-
-  agregarAlCarrito(producto: Producto): void {
-    this.carrito.push(producto);
-  }
-
-  vaciarCarrito(): void {
-    this.carrito = [];
-  }
-
+  // --- CÁLCULOS EN TIEMPO REAL ---
   get subtotal(): number {
     return this.carrito.reduce((sum, item) => sum + item.precio, 0);
   }
 
-  get totalFinal(): number {
-    return this.metodoPago === 'EFECTIVO' ? this.subtotal * 0.90 : this.subtotal;
+  get descuento(): number {
+    return this.metodoPago === 'EFECTIVO' ? this.subtotal * 0.10 : 0;
   }
+
+  get baseGravable(): number {
+    return this.subtotal - this.descuento;
+  }
+
+  get valorIva(): number {
+    return this.baseGravable * 0.19;
+  }
+
+  get servicioVoluntario(): number {
+    return this.incluirServicio ? this.baseGravable * 0.10 : 0;
+  }
+
+  get totalFinal(): number {
+    return this.baseGravable + this.valorIva + this.servicioVoluntario;
+  }
+
+  agregarAlCarrito(producto: Producto): void { this.carrito.push(producto); }
+  vaciarCarrito(): void { this.carrito = []; }
 
   confirmarPedido(): void {
     if (!this.clienteNombre.trim()) return alert('Escribe el nombre del cliente.');
     if (this.carrito.length === 0) return alert('Agrega al menos un producto.');
 
     const ids = this.carrito.map(p => p.id!);
-    this.restauranteService.crearPedido(this.clienteNombre, this.metodoPago, ids).subscribe(() => {
-      alert('¡Pedido guardado en Spring Boot!');
+    this.restauranteService.crearPedido(
+      this.clienteNombre, this.clienteDocumento, this.metodoPago, this.incluirServicio, ids
+    ).subscribe(() => {
+      alert('¡Factura registrada con éxito!');
       this.clienteNombre = '';
+      this.clienteDocumento = '';
       this.vaciarCarrito();
       this.cargarTodo();
     });
   }
 
+  // --- CRUD PRODUCTOS ---
   seleccionarParaEditar(producto: Producto): void {
     this.productoEditandoId = producto.id!;
     this.nuevoNombre = producto.nombre;
@@ -164,11 +168,7 @@ export class App implements OnInit {
       return alert('Ingresa un nombre y precio válidos.');
     }
 
-    const datos: Producto = {
-      nombre: this.nuevoNombre,
-      precio: this.nuevoPrecio,
-      categoria: this.nuevaCategoria
-    };
+    const datos: Producto = { nombre: this.nuevoNombre, precio: this.nuevoPrecio, categoria: this.nuevaCategoria };
 
     if (this.productoEditandoId) {
       this.restauranteService.editarProducto(this.productoEditandoId, datos).subscribe(() => {
@@ -192,40 +192,99 @@ export class App implements OnInit {
     }
   }
 
-  actualizarEstado(pedidoId: number, nuevoEstado: string): void {
-    this.restauranteService.cambiarEstadoPedido(pedidoId, nuevoEstado).subscribe(() => {
-      this.cargarTodo();
+  // --- GESTIÓN EMPLEADOS ---
+  registrarEmpleado(): void {
+    if (!this.empUsername.trim() || !this.empPassword.trim()) {
+      return alert('Completa usuario y contraseña del empleado.');
+    }
+    this.restauranteService.crearEmpleado(this.empUsername, this.empPassword, this.empRol).subscribe({
+      next: () => {
+        alert('Empleado creado correctamente.');
+        this.empUsername = '';
+        this.empPassword = '';
+        this.empRol = 'CAJERO';
+        this.cargarTodo();
+      },
+      error: () => alert('Error: El nombre de usuario ya existe.')
     });
+  }
+
+  borrarEmpleado(id: number, username: string): void {
+    if (username === this.usuarioLogueado) return alert('No puedes eliminar tu propio usuario activo.');
+    if (confirm(`¿Eliminar la cuenta de ${username}?`)) {
+      this.restauranteService.eliminarEmpleado(id).subscribe(() => this.cargarTodo());
+    }
+  }
+
+  // --- PEDIDOS, REPORTES Y PDF ---
+  actualizarEstado(pedidoId: number, nuevoEstado: string): void {
+    this.restauranteService.cambiarEstadoPedido(pedidoId, nuevoEstado).subscribe(() => this.cargarTodo());
+  }
+
+  filtrarPorFechas(): void {
+    if (!this.fechaInicio || !this.fechaFin) return alert('Selecciona fecha inicial y final.');
+
+    this.restauranteService.obtenerReportePorFechas(this.fechaInicio, this.fechaFin).subscribe((reporte: ReporteFechas) => {
+      this.historial = reporte.pedidos.reverse();
+      this.estadisticas = {
+        ...this.estadisticas,
+        totalPedidos: reporte.totalPedidos,
+        ingresosTotales: reporte.ingresosTotales,
+        ticketPromedio: reporte.ticketPromedio
+      };
+      this.filtroActivo = true;
+      this.cdr.detectChanges();
+    });
+  }
+
+  limpiarFiltroFechas(): void {
+    this.fechaInicio = '';
+    this.fechaFin = '';
+    this.filtroActivo = false;
+    this.cargarTodo();
   }
 
   descargarRecibo(pedido: Pedido): void {
     const doc = new jsPDF();
 
     doc.setFontSize(18);
-    doc.text('COMIDAS RAPIDAS POS', 20, 20);
+    doc.text('COMIDAS RAPIDAS POS - FACTURA DE VENTA', 20, 20);
 
+    doc.setFontSize(10);
+    doc.text(`Factura #: ${pedido.id}`, 20, 30);
+    doc.text(`Fecha: ${new Date(pedido.fecha).toLocaleString()}`, 20, 36);
+    doc.text(`Cliente: ${pedido.nombreCliente}`, 20, 42);
+    doc.text(`CC / NIT: ${pedido.documentoCliente || '222222222222'}`, 20, 48);
+    doc.text(`Atendido por: ${pedido.atendidoPor || 'Sistema'}`, 20, 54);
+    doc.text(`Metodo de Pago: ${pedido.metodoPago} | Estado: ${pedido.estado}`, 20, 60);
+
+    doc.line(20, 65, 190, 65);
     doc.setFontSize(11);
-    doc.text(`Recibo de Venta #${pedido.id}`, 20, 30);
-    doc.text(`Cliente: ${pedido.nombreCliente}`, 20, 37);
-    doc.text(`Metodo de Pago: ${pedido.metodoPago}`, 20, 44);
-    doc.text(`Estado: ${pedido.estado || 'PENDIENTE'}`, 20, 51);
-    doc.text(`Fecha: ${new Date(pedido.fecha).toLocaleString()}`, 20, 58);
+    doc.text('Detalle de Consumo:', 20, 72);
 
-    doc.line(20, 63, 190, 63);
-    doc.text('Productos:', 20, 71);
-
-    let y = 79;
+    let y = 80;
     pedido.detalles.forEach(d => {
-      const subtotalItem = d.cantidad * d.producto.precio;
+      const subItem = d.cantidad * d.producto.precio;
       doc.text(`${d.cantidad}x ${d.producto.nombre}`, 25, y);
-      doc.text(`$${subtotalItem.toLocaleString()}`, 160, y);
-      y += 8;
+      doc.text(`$${subItem.toLocaleString()}`, 160, y);
+      y += 7;
     });
 
     doc.line(20, y + 2, 190, y + 2);
-    doc.setFontSize(13);
-    doc.text(`TOTAL PAGADO: $${pedido.totalPagado.toLocaleString()}`, 20, y + 12);
+    y += 10;
 
-    doc.save(`recibo-pedido-${pedido.id}.pdf`);
+    doc.setFontSize(10);
+    doc.text(`Subtotal:`, 120, y); doc.text(`$${(pedido.subtotal || pedido.totalPagado).toLocaleString()}`, 160, y); y += 6;
+    if (pedido.descuento > 0) {
+      doc.text(`Descuento (10%):`, 120, y); doc.text(`-$${pedido.descuento.toLocaleString()}`, 160, y); y += 6;
+    }
+    doc.text(`IVA (19%):`, 120, y); doc.text(`$${(pedido.valorIva || 0).toLocaleString()}`, 160, y); y += 6;
+    doc.text(`Servicio Voluntario (10%):`, 120, y); doc.text(`$${(pedido.servicioVoluntario || 0).toLocaleString()}`, 160, y); y += 8;
+
+    doc.setFontSize(13);
+    doc.text(`TOTAL PAGADO:`, 110, y);
+    doc.text(`$${pedido.totalPagado.toLocaleString()}`, 160, y);
+
+    doc.save(`factura-pedido-${pedido.id}.pdf`);
   }
 }
