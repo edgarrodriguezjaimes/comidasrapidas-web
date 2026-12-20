@@ -89,7 +89,7 @@ export interface CierreCaja {
 })
 export class RestauranteService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://192.168.2.38:8080';
+  private apiUrl = '/api';
   private authToken: string | null = localStorage.getItem('pos_auth');
   private usuarioActual: string = localStorage.getItem('pos_user') || '';
   private rolActual: string = localStorage.getItem('pos_rol') || '';
