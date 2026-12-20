@@ -1,59 +1,30 @@
-# ComidasrapidasWeb
+# 🖥️ Comidas Rápidas POS — Frontend Web (Angular)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+SPA desarrollada en **Angular** para operación de Punto de Venta (POS), control visual de inventario, facturación con impuestos, arqueo diario de caja y administración de empleados, conectada a `comidasrapidas-api`.
 
-## Development server
+## ✨ Funcionalidades Principales
 
-To start a local development server, run:
+* **Acceso y Vistas por Rol:** Inicio de sesión con persistencia en `localStorage` y vistas diferenciadas para `ADMIN` y `CAJERO` mediante `@if (esAdmin)`.
+* **Control de Inventario en Vivo:** Indicador visual de `stock` por producto (alerta roja cuando quedan 5 unidades o menos), validación en carrito y bloqueo automático cuando un producto está agotado.
+* **Facturación en Tiempo Real y PDF (`jsPDF`):** Registro de Cédula/NIT, cálculo instantáneo de subtotal, descuento por efectivo (10%), IVA (19%) y servicio voluntario opcional (10%), con descarga directa de factura PDF.
+* **Arqueo y Cierre de Caja Diario:** Panel administrativo con ventas del día por medio de pago, impuestos recaudados, captura de efectivo físico contado, cálculo de sobrante/faltante e historial de cierres recientes.
+* **Cocina, Empleados y Reportes:** Cambio de estado de pedidos (`PENDIENTE`, `EN_PREPARACION`, `ENTREGADO`), gestión de empleados, ranking de ventas por cajero y filtro por fechas.
 
-```bash
-ng serve
-```
+## 🛠️ Stack Tecnológico
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+* **Framework:** Angular (Standalone Components, `@if` / `@for`, `ChangeDetectorRef`)
+* **Lenguajes:** TypeScript, HTML5, CSS3
+* **Documentos:** `jsPDF`
+* **Comunicación HTTP:** `HttpClient` con autenticación HTTP Basic
 
-## Code scaffolding
+## 🚀 Ejecución en Desarrollo
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+1. Clonar `https://github.com` e instalar dependencias con `npm install`.
+2. Verificar `apiUrl` en `src/app/services/restaurante.service.ts` (`http://localhost:8080/api`).
+3. Ejecutar `ng serve --port 4200 -o`.
 
-```bash
-ng generate component component-name
-```
+## 🔗 Repositorio Backend Relacionado
+* [comidasrapidas-api](https://github.com)
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+## 👨‍💻 Autor
+**Edgar Rodríguez Jaimes** — Desarrollador Java Full Stack

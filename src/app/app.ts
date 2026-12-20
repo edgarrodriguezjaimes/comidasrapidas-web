@@ -2,7 +2,16 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { jsPDF } from 'jspdf';
-import { RestauranteService, Producto, Pedido, Estadisticas, ReporteFechas, Empleado } from './services/restaurante.service';
+import {
+  RestauranteService,
+  Producto,
+  Pedido,
+  Estadisticas,
+  ReporteFechas,
+  Empleado,
+  ResumenCaja,
+  CierreCaja
+} from './services/restaurante.service';
 
 @Component({
   selector: 'app-root',
@@ -26,7 +35,12 @@ export class App implements OnInit {
   carrito: Producto[] = [];
   historial: Pedido[] = [];
   empleados: Empleado[] = [];
-  estadisticas: Estadisticas = { totalPedidos: 0, ingresosTotales: 0, ticketPromedio: 0, ventasPorEmpleado: [] };
+  estadisticas: Estadisticas = {
+    totalPedidos: 0,
+    ingresosTotales: 0,
+    ticketPromedio: 0,
+    ventasPorEmpleado: []
+  };
 
   // Orden y Facturación
   clienteNombre = '';
@@ -34,16 +48,22 @@ export class App implements OnInit {
   metodoPago = 'EFECTIVO';
   incluirServicio = true;
 
-  // Edición/Creación Producto
+  // Edición/Creación Producto e Inventario
   productoEditandoId: number | null = null;
   nuevoNombre = '';
   nuevoPrecio: number | null = null;
   nuevaCategoria = 'COMIDA';
+  nuevoStock: number | null = 20;
 
   // Creación Empleado
   empUsername = '';
   empPassword = '';
   empRol = 'CAJERO';
+
+  // Cierre y Arqueo de Caja Diario
+  resumenCaja: ResumenCaja | null = null;
+  cierresCaja: CierreCaja[] = [];
+  efectivoContado: number | null = null;
 
   // Filtros
   fechaInicio = '';
@@ -80,8 +100,13 @@ export class App implements OnInit {
     this.cdr.detectChanges();
   }
 
-  get usuarioLogueado(): string { return this.restauranteService.obtenerUsuario(); }
-  get esAdmin(): boolean { return this.restauranteService.esAdmin(); }
+  get usuarioLogueado(): string {
+    return this.restauranteService.obtenerUsuario();
+  }
+
+  get esAdmin(): boolean {
+    return this.restauranteService.esAdmin();
+  }
 
   cargarTodo(): void {
     this.restauranteService.obtenerMenu().subscribe(data => {
@@ -99,6 +124,14 @@ export class App implements OnInit {
     if (this.esAdmin) {
       this.restauranteService.obtenerEmpleados().subscribe(data => {
         this.empleados = data;
+        this.cdr.detectChanges();
+      });
+      this.restauranteService.obtenerResumenCaja().subscribe(data => {
+        this.resumenCaja = data;
+        this.cdr.detectChanges();
+      });
+      this.restauranteService.obtenerCierresCaja().subscribe(data => {
+        this.cierresCaja = data.reverse();
         this.cdr.detectChanges();
       });
     }
@@ -129,8 +162,18 @@ export class App implements OnInit {
     return this.baseGravable + this.valorIva + this.servicioVoluntario;
   }
 
-  agregarAlCarrito(producto: Producto): void { this.carrito.push(producto); }
-  vaciarCarrito(): void { this.carrito = []; }
+  agregarAlCarrito(producto: Producto): void {
+    const enCarrito = this.carrito.filter(item => item.id === producto.id).length;
+    const disponible = producto.stock ?? 0;
+    if (enCarrito >= disponible) {
+      return alert(`No hay más unidades disponibles de ${producto.nombre} (stock: ${disponible}).`);
+    }
+    this.carrito.push(producto);
+  }
+
+  vaciarCarrito(): void {
+    this.carrito = [];
+  }
 
   confirmarPedido(): void {
     if (!this.clienteNombre.trim()) return alert('Escribe el nombre del cliente.');
@@ -138,22 +181,33 @@ export class App implements OnInit {
 
     const ids = this.carrito.map(p => p.id!);
     this.restauranteService.crearPedido(
-      this.clienteNombre, this.clienteDocumento, this.metodoPago, this.incluirServicio, ids
-    ).subscribe(() => {
-      alert('¡Factura registrada con éxito!');
-      this.clienteNombre = '';
-      this.clienteDocumento = '';
-      this.vaciarCarrito();
-      this.cargarTodo();
+      this.clienteNombre,
+      this.clienteDocumento,
+      this.metodoPago,
+      this.incluirServicio,
+      ids
+    ).subscribe({
+      next: () => {
+        alert('¡Factura registrada con éxito!');
+        this.clienteNombre = '';
+        this.clienteDocumento = '';
+        this.vaciarCarrito();
+        this.cargarTodo();
+      },
+      error: (err) => {
+        alert(err.error?.message || 'No se pudo facturar (verifica el stock disponible).');
+        this.cargarTodo();
+      }
     });
   }
 
-  // --- CRUD PRODUCTOS ---
+  // --- CRUD PRODUCTOS E INVENTARIO ---
   seleccionarParaEditar(producto: Producto): void {
     this.productoEditandoId = producto.id!;
     this.nuevoNombre = producto.nombre;
     this.nuevoPrecio = producto.precio;
     this.nuevaCategoria = producto.categoria;
+    this.nuevoStock = producto.stock ?? 0;
   }
 
   cancelarEdicion(): void {
@@ -161,14 +215,23 @@ export class App implements OnInit {
     this.nuevoNombre = '';
     this.nuevoPrecio = null;
     this.nuevaCategoria = 'COMIDA';
+    this.nuevoStock = 20;
   }
 
   guardarProducto(): void {
     if (!this.nuevoNombre.trim() || !this.nuevoPrecio || this.nuevoPrecio <= 0) {
       return alert('Ingresa un nombre y precio válidos.');
     }
+    if (this.nuevoStock === null || this.nuevoStock < 0) {
+      return alert('Ingresa un stock válido (0 o mayor).');
+    }
 
-    const datos: Producto = { nombre: this.nuevoNombre, precio: this.nuevoPrecio, categoria: this.nuevaCategoria };
+    const datos: Producto = {
+      nombre: this.nuevoNombre,
+      precio: this.nuevoPrecio,
+      categoria: this.nuevaCategoria,
+      stock: this.nuevoStock
+    };
 
     if (this.productoEditandoId) {
       this.restauranteService.editarProducto(this.productoEditandoId, datos).subscribe(() => {
@@ -214,6 +277,21 @@ export class App implements OnInit {
     if (confirm(`¿Eliminar la cuenta de ${username}?`)) {
       this.restauranteService.eliminarEmpleado(id).subscribe(() => this.cargarTodo());
     }
+  }
+
+  // --- CIERRE Y ARQUEO DE CAJA DIARIO ---
+  ejecutarCierreCaja(): void {
+    if (this.efectivoContado === null || this.efectivoContado < 0) {
+      return alert('Ingresa el efectivo físico contado en caja.');
+    }
+    this.restauranteService.cerrarCaja(this.efectivoContado).subscribe(cierre => {
+      const estado = cierre.diferenciaEfectivo === 0
+        ? 'Caja cuadrada'
+        : (cierre.diferenciaEfectivo > 0 ? 'Sobrante' : 'Faltante');
+      alert(`Cierre #${cierre.id} guardado (${estado}: $${cierre.diferenciaEfectivo.toLocaleString()}).`);
+      this.efectivoContado = null;
+      this.cargarTodo();
+    });
   }
 
   // --- PEDIDOS, REPORTES Y PDF ---
@@ -274,15 +352,23 @@ export class App implements OnInit {
     y += 10;
 
     doc.setFontSize(10);
-    doc.text(`Subtotal:`, 120, y); doc.text(`$${(pedido.subtotal || pedido.totalPagado).toLocaleString()}`, 160, y); y += 6;
+    doc.text('Subtotal:', 120, y);
+    doc.text(`$${(pedido.subtotal || pedido.totalPagado).toLocaleString()}`, 160, y);
+    y += 6;
     if (pedido.descuento > 0) {
-      doc.text(`Descuento (10%):`, 120, y); doc.text(`-$${pedido.descuento.toLocaleString()}`, 160, y); y += 6;
+      doc.text('Descuento (10%):', 120, y);
+      doc.text(`-$${pedido.descuento.toLocaleString()}`, 160, y);
+      y += 6;
     }
-    doc.text(`IVA (19%):`, 120, y); doc.text(`$${(pedido.valorIva || 0).toLocaleString()}`, 160, y); y += 6;
-    doc.text(`Servicio Voluntario (10%):`, 120, y); doc.text(`$${(pedido.servicioVoluntario || 0).toLocaleString()}`, 160, y); y += 8;
+    doc.text('IVA (19%):', 120, y);
+    doc.text(`$${(pedido.valorIva || 0).toLocaleString()}`, 160, y);
+    y += 6;
+    doc.text('Servicio Voluntario (10%):', 120, y);
+    doc.text(`$${(pedido.servicioVoluntario || 0).toLocaleString()}`, 160, y);
+    y += 8;
 
     doc.setFontSize(13);
-    doc.text(`TOTAL PAGADO:`, 110, y);
+    doc.text('TOTAL PAGADO:', 110, y);
     doc.text(`$${pedido.totalPagado.toLocaleString()}`, 160, y);
 
     doc.save(`factura-pedido-${pedido.id}.pdf`);

@@ -7,6 +7,7 @@ export interface Producto {
   nombre: string;
   precio: number;
   categoria: string;
+  stock: number;
 }
 
 export interface DetallePedido {
@@ -57,12 +58,38 @@ export interface Empleado {
   rol: string;
 }
 
+export interface ResumenCaja {
+  fecha: string;
+  totalPedidos: number;
+  totalEfectivoSistema: number;
+  totalTarjetaSistema: number;
+  totalIva: number;
+  totalServicio: number;
+  totalGeneral: number;
+  [key: string]: any;
+}
+
+export interface CierreCaja {
+  id?: number;
+  fechaCaja: string;
+  fechaHoraCierre: string;
+  cerradoPor: string;
+  totalPedidos: number;
+  totalEfectivoSistema: number;
+  totalTarjetaSistema: number;
+  totalIva: number;
+  totalServicio: number;
+  efectivoContado: number;
+  diferenciaEfectivo: number;
+  [key: string]: any;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class RestauranteService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://192.168.2.38:8080/api';
+  private apiUrl = 'http://192.168.2.38:8080';
   private authToken: string | null = localStorage.getItem('pos_auth');
   private usuarioActual: string = localStorage.getItem('pos_user') || '';
   private rolActual: string = localStorage.getItem('pos_rol') || '';
@@ -158,6 +185,23 @@ export class RestauranteService {
   obtenerReportePorFechas(inicio: string, fin: string): Observable<ReporteFechas> {
     return this.http.get<ReporteFechas>(
       `${this.apiUrl}/reportes?inicio=${inicio}&fin=${fin}`,
+      { headers: this.getHeaders() }
+    );
+  }
+
+  // --- CAJA Y ARQUEO DIARIO ---
+  obtenerResumenCaja(): Observable<ResumenCaja> {
+    return this.http.get<ResumenCaja>(`${this.apiUrl}/caja/resumen`, { headers: this.getHeaders() });
+  }
+
+  obtenerCierresCaja(): Observable<CierreCaja[]> {
+    return this.http.get<CierreCaja[]>(`${this.apiUrl}/caja/cierres`, { headers: this.getHeaders() });
+  }
+
+  cerrarCaja(efectivoContado: number): Observable<CierreCaja> {
+    return this.http.post<CierreCaja>(
+      `${this.apiUrl}/caja/cerrar`,
+      { efectivoContado },
       { headers: this.getHeaders() }
     );
   }
