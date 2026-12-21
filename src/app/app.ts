@@ -365,6 +365,73 @@ export class App implements OnInit {
     this.cargarTodo();
   }
 
+// --- ALERTA DE STOCK BAJO Y REPOSICIÓN RÁPIDA ---
+  get productosStockBajo(): Producto[] {
+    return this.menu.filter(p => (p.stock ?? 0) <= 5);
+  }
+
+  reponerStock(producto: Producto, cantidad: number = 10): void {
+    if (!producto.id) return;
+    const actualizado: Producto = {
+      nombre: producto.nombre,
+      precio: producto.precio,
+      categoria: producto.categoria,
+      stock: (producto.stock ?? 0) + cantidad
+    };
+    this.restauranteService.editarProducto(producto.id, actualizado).subscribe({
+      next: () => this.cargarTodo(),
+      error: () => alert(`No se pudo reponer stock de ${producto.nombre}.`)
+    });
+  }
+
+  // --- ENVÍO DE FACTURA POR WHATSAPP (COLOMBIA +57) ---
+  enviarPorWhatsApp(ped: Pedido): void {
+    let tel = (ped.telefonoCliente || '').replace(/\D/g, '');
+    if (!tel) {
+      const ingresado = prompt('Este pedido no tiene teléfono. Ingresa el celular (10 dígitos):', '');
+      if (!ingresado) return;
+      tel = ingresado.replace(/\D/g, '');
+    }
+    if (tel.length === 10 && tel.startsWith('3')) {
+      tel = '57' + tel;
+    }
+
+    const numero = ped.numeroFactura || ('#' + ped.id);
+    const impuestoLabel = ped.tipoImpuesto || 'INC 8%';
+    const items = ped.detalles
+      .map(d => '- ' + d.cantidad + 'x ' + d.producto.nombre + ': $' + (d.cantidad * d.producto.precio).toLocaleString('es-CO'))
+      .join('\n');
+
+    const lineas = [
+      '*LA FLAUTERÍA*',
+      'NIT: 63343698 | Res. DIAN: GLORY63343698',
+      'Factura de Venta: ' + numero,
+      'Fecha: ' + new Date(ped.fecha).toLocaleString('es-CO'),
+      'Cliente: ' + ped.nombreCliente + ' (' + (ped.tipoDocumentoCliente || 'CC') + ' ' + ped.documentoCliente + ')',
+      '',
+      items,
+      '',
+      'Subtotal: $' + ped.subtotal.toLocaleString('es-CO'),
+      ped.descuento > 0 ? 'Descuento Efectivo: -$' + ped.descuento.toLocaleString('es-CO') : '',
+      impuestoLabel + ': $' + ped.valorIva.toLocaleString('es-CO'),
+      'Propina voluntaria: $' + ped.servicioVoluntario.toLocaleString('es-CO'),
+      '*TOTAL PAGADO: $' + ped.totalPagado.toLocaleString('es-CO') + '*'
+    ].filter(Boolean);
+
+    const host = ['api', 'whatsapp', 'com'].join('.');
+    const base = 'https://' + host + '/send';
+    const query = 'phone=' + encodeURIComponent(tel) + '&text=' + encodeURIComponent(lineas.join('\n'));
+    const url = base + '?' + query;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+  
   descargarRecibo(ped: Pedido): void {
     const doc = new jsPDF({ unit: 'mm', format: [80, 195] });
     let y = 10;

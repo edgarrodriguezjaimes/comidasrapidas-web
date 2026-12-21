@@ -37,6 +37,23 @@
         <!-- Menú e Inventario -->
         <div style="background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px;">
           <h2 style="margin-top: 0; color: #1d3557;">📋 Menú e Inventario Disponible</h2>
+
+          @if (productosStockBajo.length > 0) {
+            <div style="background: #fff3cd; border: 1px solid #f4a261; color: #7f4f24; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+              <strong>⚠️ Stock bajo ({{ productosStockBajo.length }}):</strong>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                @for (bajo of productosStockBajo; track bajo.id) {
+                  <span style="background: white; border: 1px solid #f4a261; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                    {{ bajo.nombre }} (<strong>{{ bajo.stock ?? 0 }}</strong>)
+                    @if (esAdmin) {
+                      <button (click)="reponerStock(bajo, 10)" style="background: #2a9d8f; color: white; border: none; padding: 2px 7px; border-radius: 4px; cursor: pointer; font-weight: bold;">+10</button>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+          }
+
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
             @for (p of menu; track p.id) {
               <div style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; text-align: center;">
@@ -105,7 +122,7 @@
                   <th style="padding: 10px;">Detalle</th>
                   <th style="padding: 10px;">Estado</th>
                   <th style="padding: 10px;">Total</th>
-                  <th style="padding: 10px;">PDF</th>
+                  <th style="padding: 10px;">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -136,8 +153,9 @@
                       <strong>${{ ped.totalPagado | number:'1.0-0' }}</strong><br>
                       <small style="color: #666;">{{ ped.tipoImpuesto || 'INC 8%' }}</small>
                     </td>
-                    <td style="padding: 10px;">
+                    <td style="padding: 10px; display: flex; gap: 6px;">
                       <button (click)="descargarRecibo(ped)" style="background: #1d3557; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">📄 PDF</button>
+                      <button (click)="enviarPorWhatsApp(ped)" style="background: #25d366; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: bold;">WA</button>
                     </td>
                   </tr>
                 }
