@@ -42,9 +42,14 @@ export class App implements OnInit {
     ventasPorEmpleado: []
   };
 
-  // Orden y Facturación
-  clienteNombre = '';
+  // Orden y Facturación Colombia
+  clienteTipoDocumento = 'CC';
   clienteDocumento = '';
+  clienteNombre = '';
+  clienteTelefono = '';
+  clienteCorreo = '';
+  estadoClienteBusqueda = '';
+  regimenImpuesto: 'INC' | 'NO_RESPONSABLE' = 'INC';
   metodoPago = 'EFECTIVO';
   incluirServicio = true;
 
@@ -137,6 +142,29 @@ export class App implements OnInit {
     }
   }
 
+  // --- AUTOCOMPLETADO DE COMENSALES ---
+  buscarComensal(): void {
+    const doc = this.clienteDocumento.trim();
+    this.estadoClienteBusqueda = '';
+    if (!doc || doc === '222222222222') {
+      return;
+    }
+    this.restauranteService.buscarCliente(doc).subscribe({
+      next: (cliente) => {
+        this.clienteTipoDocumento = cliente.tipoDocumento || 'CC';
+        this.clienteNombre = cliente.nombre || '';
+        this.clienteTelefono = cliente.telefono || '';
+        this.clienteCorreo = cliente.correo || '';
+        this.estadoClienteBusqueda = 'Cliente frecuente cargado automáticamente.';
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.estadoClienteBusqueda = 'Cliente nuevo: se guardará al facturar.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   // --- CÁLCULOS EN TIEMPO REAL ---
   get subtotal(): number {
     return this.carrito.reduce((sum, item) => sum + item.precio, 0);
@@ -151,7 +179,11 @@ export class App implements OnInit {
   }
 
   get valorIva(): number {
-    return this.baseGravable * 0.19;
+    return this.regimenImpuesto === 'NO_RESPONSABLE' ? 0 : this.baseGravable * 0.08;
+  }
+
+  get etiquetaImpuesto(): string {
+    return this.regimenImpuesto === 'NO_RESPONSABLE' ? 'No responsable (0%)' : 'INC (8%)';
   }
 
   get servicioVoluntario(): number {
@@ -176,21 +208,32 @@ export class App implements OnInit {
   }
 
   confirmarPedido(): void {
-    if (!this.clienteNombre.trim()) return alert('Escribe el nombre del cliente.');
     if (this.carrito.length === 0) return alert('Agrega al menos un producto.');
+
+    const doc = this.clienteDocumento.trim();
+    const nombre = this.clienteNombre.trim() || (doc && doc !== '222222222222' ? '' : 'Consumidor Final');
+    if (!nombre) return alert('Escribe el nombre del cliente.');
 
     const ids = this.carrito.map(p => p.id!);
     this.restauranteService.crearPedido(
-      this.clienteNombre,
-      this.clienteDocumento,
+      nombre,
+      doc,
       this.metodoPago,
       this.incluirServicio,
-      ids
+      ids,
+      this.clienteTipoDocumento,
+      this.clienteTelefono.trim(),
+      this.clienteCorreo.trim(),
+      this.regimenImpuesto
     ).subscribe({
-      next: () => {
-        alert('¡Factura registrada con éxito!');
-        this.clienteNombre = '';
+      next: (pedido) => {
+        alert(`¡Factura ${pedido.numeroFactura || '#' + pedido.id} registrada con éxito!`);
+        this.clienteTipoDocumento = 'CC';
         this.clienteDocumento = '';
+        this.clienteNombre = '';
+        this.clienteTelefono = '';
+        this.clienteCorreo = '';
+        this.estadoClienteBusqueda = '';
         this.vaciarCarrito();
         this.cargarTodo();
       },
@@ -322,55 +365,73 @@ export class App implements OnInit {
     this.cargarTodo();
   }
 
-  descargarRecibo(pedido: Pedido): void {
-    const doc = new jsPDF();
+  descargarRecibo(ped: Pedido): void {
+    const doc = new jsPDF({ unit: 'mm', format: [80, 195] });
+    let y = 10;
+    const numero = ped.numeroFactura || `#${ped.id}`;
+    const impuestoLabel = ped.tipoImpuesto || 'INC 8%';
 
-    doc.setFontSize(18);
-    doc.text('COMIDAS RAPIDAS POS - FACTURA DE VENTA', 20, 20);
-
-    doc.setFontSize(10);
-    doc.text(`Factura #: ${pedido.id}`, 20, 30);
-    doc.text(`Fecha: ${new Date(pedido.fecha).toLocaleString()}`, 20, 36);
-    doc.text(`Cliente: ${pedido.nombreCliente}`, 20, 42);
-    doc.text(`CC / NIT: ${pedido.documentoCliente || '222222222222'}`, 20, 48);
-    doc.text(`Atendido por: ${pedido.atendidoPor || 'Sistema'}`, 20, 54);
-    doc.text(`Metodo de Pago: ${pedido.metodoPago} | Estado: ${pedido.estado}`, 20, 60);
-
-    doc.line(20, 65, 190, 65);
     doc.setFontSize(11);
-    doc.text('Detalle de Consumo:', 20, 72);
+    doc.text('LA FLAUTERÍA', 40, y, { align: 'center' });
+    y += 4.5;
+    doc.setFontSize(8);
+    doc.text('NIT: 63343698', 40, y, { align: 'center' });
+    y += 3.8;
+    doc.text('Carrera 19A # 154-15 Int.1 - Bogotá D.C.', 40, y, { align: 'center' });
+    y += 3.8;
+    doc.text('Resolución DIAN: GLORY63343698', 40, y, { align: 'center' });
+    y += 4.2;
+    doc.text(`Factura de Venta: ${numero}`, 40, y, { align: 'center' });
+    y += 4;
+    doc.line(5, y, 75, y);
+    y += 4;
 
-    let y = 80;
-    pedido.detalles.forEach(d => {
-      const subItem = d.cantidad * d.producto.precio;
-      doc.text(`${d.cantidad}x ${d.producto.nombre}`, 25, y);
-      doc.text(`$${subItem.toLocaleString()}`, 160, y);
-      y += 7;
-    });
-
-    doc.line(20, y + 2, 190, y + 2);
-    y += 10;
-
-    doc.setFontSize(10);
-    doc.text('Subtotal:', 120, y);
-    doc.text(`$${(pedido.subtotal || pedido.totalPagado).toLocaleString()}`, 160, y);
-    y += 6;
-    if (pedido.descuento > 0) {
-      doc.text('Descuento (10%):', 120, y);
-      doc.text(`-$${pedido.descuento.toLocaleString()}`, 160, y);
-      y += 6;
+    doc.text(`Fecha: ${new Date(ped.fecha).toLocaleString('es-CO')}`, 5, y);
+    y += 4;
+    doc.text(`Cliente: ${ped.nombreCliente}`, 5, y);
+    y += 4;
+    doc.text(`${ped.tipoDocumentoCliente || 'CC'}: ${ped.documentoCliente}`, 5, y);
+    y += 4;
+    if (ped.telefonoCliente) {
+      doc.text(`Tel: ${ped.telefonoCliente}`, 5, y);
+      y += 4;
     }
-    doc.text('IVA (19%):', 120, y);
-    doc.text(`$${(pedido.valorIva || 0).toLocaleString()}`, 160, y);
-    y += 6;
-    doc.text('Servicio Voluntario (10%):', 120, y);
-    doc.text(`$${(pedido.servicioVoluntario || 0).toLocaleString()}`, 160, y);
-    y += 8;
+    if (ped.correoCliente) {
+      doc.text(`Correo: ${ped.correoCliente}`, 5, y);
+      y += 4;
+    }
+    doc.text(`Pago: ${ped.metodoPago} | Cajero: ${ped.atendidoPor || 'admin'}`, 5, y);
+    y += 4;
+    doc.line(5, y, 75, y);
+    y += 5;
 
-    doc.setFontSize(13);
-    doc.text('TOTAL PAGADO:', 110, y);
-    doc.text(`$${pedido.totalPagado.toLocaleString()}`, 160, y);
+    for (const d of ped.detalles) {
+      const totalLinea = d.cantidad * d.producto.precio;
+      doc.text(`${d.cantidad}x ${d.producto.nombre}`, 5, y);
+      doc.text(`$${totalLinea.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+      y += 4.5;
+    }
 
-    doc.save(`factura-pedido-${pedido.id}.pdf`);
+    doc.line(5, y, 75, y);
+    y += 5;
+    doc.text('Subtotal:', 5, y);
+    doc.text(`$${ped.subtotal.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+    y += 4;
+    if (ped.descuento > 0) {
+      doc.text('Descuento Efectivo:', 5, y);
+      doc.text(`-$${ped.descuento.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+      y += 4;
+    }
+    doc.text(`${impuestoLabel}:`, 5, y);
+    doc.text(`$${ped.valorIva.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+    y += 4;
+    doc.text('Propina voluntaria:', 5, y);
+    doc.text(`$${ped.servicioVoluntario.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+    y += 5;
+    doc.setFontSize(10);
+    doc.text('TOTAL:', 5, y);
+    doc.text(`$${ped.totalPagado.toLocaleString('es-CO')}`, 75, y, { align: 'right' });
+
+    doc.save(`factura-${numero}.pdf`);
   }
 }

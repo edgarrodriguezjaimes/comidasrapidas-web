@@ -10,6 +10,15 @@ export interface Producto {
   stock: number;
 }
 
+export interface Cliente {
+  id?: number;
+  documento: string;
+  tipoDocumento: string;
+  nombre: string;
+  telefono: string;
+  correo: string;
+}
+
 export interface DetallePedido {
   id: number;
   producto: Producto;
@@ -18,8 +27,14 @@ export interface DetallePedido {
 
 export interface Pedido {
   id: number;
+  numeroFactura?: string;
+  tipoDocumentoCliente?: string;
   nombreCliente: string;
   documentoCliente: string;
+  telefonoCliente?: string;
+  correoCliente?: string;
+  tipoImpuesto?: string;
+  tarifaImpuesto?: number;
   metodoPago: string;
   estado: string;
   atendidoPor: string;
@@ -66,7 +81,6 @@ export interface ResumenCaja {
   totalIva: number;
   totalServicio: number;
   totalGeneral: number;
-  [key: string]: any;
 }
 
 export interface CierreCaja {
@@ -81,7 +95,6 @@ export interface CierreCaja {
   totalServicio: number;
   efectivoContado: number;
   diferenciaEfectivo: number;
-  [key: string]: any;
 }
 
 @Injectable({
@@ -129,7 +142,15 @@ export class RestauranteService {
     localStorage.removeItem('pos_rol');
   }
 
-  // --- MENÚ ---
+  // --- CLIENTES (COMENSALES RECURRENTES) ---
+  buscarCliente(documento: string): Observable<Cliente> {
+    return this.http.get<Cliente>(
+      `${this.apiUrl}/clientes/${encodeURIComponent(documento.trim())}`,
+      { headers: this.getHeaders() }
+    );
+  }
+
+  // --- MENÚ E INVENTARIO ---
   obtenerMenu(): Observable<Producto[]> {
     return this.http.get<Producto[]>(`${this.apiUrl}/menu`, { headers: this.getHeaders() });
   }
@@ -146,10 +167,33 @@ export class RestauranteService {
     return this.http.delete<void>(`${this.apiUrl}/menu/${id}`, { headers: this.getHeaders() });
   }
 
-  // --- PEDIDOS Y FACTURACIÓN ---
-  crearPedido(cliente: string, documento: string, metodoPago: string, incluirServicio: boolean, idsProductos: number[]): Observable<Pedido> {
-    const url = `${this.apiUrl}/pedidos?cliente=${encodeURIComponent(cliente)}&documento=${encodeURIComponent(documento)}&metodoPago=${metodoPago}&incluirServicio=${incluirServicio}`;
-    return this.http.post<Pedido>(url, idsProductos, { headers: this.getHeaders() });
+  // --- PEDIDOS Y FACTURACIÓN COLOMBIA ---
+  crearPedido(
+    cliente: string,
+    documento: string,
+    metodoPago: string,
+    incluirServicio: boolean,
+    idsProductos: number[],
+    tipoDocumento: string = 'CC',
+    telefono: string = '',
+    correo: string = '',
+    regimenImpuesto: string = 'INC'
+  ): Observable<Pedido> {
+    const params = new URLSearchParams({
+      tipoDocumento,
+      cliente,
+      documento,
+      telefono,
+      correo,
+      regimenImpuesto,
+      metodoPago,
+      incluirServicio: String(incluirServicio)
+    });
+    return this.http.post<Pedido>(
+      `${this.apiUrl}/pedidos?${params.toString()}`,
+      idsProductos,
+      { headers: this.getHeaders() }
+    );
   }
 
   obtenerHistorial(): Observable<Pedido[]> {
